@@ -1,0 +1,20 @@
+@* Error/info banner for the auth cards. The live region is always in the DOM (only its content changes),
+   which is what makes screen readers announce the message when it appears. *@
+<div class="auth-alert-region" role="@(Severity == Severity.Error ? "alert" : "status")" aria-live="@(Severity == Severity.Error ? "assertive" : "polite")" aria-atomic="true">
+    @if (!string.IsNullOrEmpty(Message))
+    {
+        <MudAlert Severity="Severity" Variant="Variant.Outlined" Class="login-error"
+                  ShowCloseIcon="@(OnClose.HasDelegate)"
+                  CloseIconClicked="@(() => OnClose.InvokeAsync())">
+            @Message
+        </MudAlert>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Message { get; set; }
+
+    [Parameter] public Severity Severity { get; set; } = Severity.Error;
+
+    [Parameter] public EventCallback OnClose { get; set; }
+}

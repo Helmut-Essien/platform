@@ -9,23 +9,13 @@
 <PageTitle>Sign in · HelmutCode Admin</PageTitle>
 
 <MudPaper Class="login-card pa-5 pa-sm-8" Elevation="0">
-    <div class="login-brand">
-        <img src="images/login-logo.png" alt="HelmutCode" class="login-logo" />
-        <MudText Typo="Typo.body2" Class="login-subtitle">
-            Sign in to manage licenses and customers
-        </MudText>
-    </div>
+    <AuthBrand Title="Sign in">
+        Manage licenses and customers
+    </AuthBrand>
 
     <MudDivider Class="login-divider" />
 
-    @if (_hasError)
-    {
-        <MudAlert Severity="Severity.Error" Variant="Variant.Outlined" Class="login-error"
-                  CloseIconClicked="@(() => _hasError = false)"
-                  ShowCloseIcon="true">
-            @_errorMessage
-        </MudAlert>
-    }
+    <AuthAlert Message="@(_hasError ? _errorMessage : null)" OnClose="@(() => _hasError = false)" />
 
     @* Native <form> + properly typed input attributes so password managers work without breaking render *@
     <form id="platform-login-form"
@@ -44,7 +34,7 @@
                       RequiredError="Email is required"
                       Disabled="_busy"
                       InputId="login-username"
-                      AutoFocus="true"
+                      AutoFocus="@(!_emailPrefilled)"
                       UserAttributes="_emailAttrs" />
 
         <MudTextField @bind-Value="_login.Password"
@@ -60,10 +50,12 @@
                       RequiredError="Password is required"
                       Disabled="_busy"
                       InputId="login-password"
+                      AutoFocus="@_emailPrefilled"
                       UserAttributes="_passwordAttrs" />
 
         <div class="login-forgot-row">
-            <MudLink Href="/forgot-password" Class="login-forgot-link">Forgot password?</MudLink>
+            @* Carries the typed email over so it does not have to be typed twice. *@
+            <MudLink Href="@ForgotHref" Class="login-forgot-link">Forgot password?</MudLink>
         </div>
 
         <MudButton ButtonType="ButtonType.Submit"
@@ -104,6 +96,25 @@
     };
 
     [SupplyParameterFromQuery(Name = "returnUrl")] public string? ReturnTo { get; set; }
+
+    /// <summary>Set by the forgot/reset pages so the address is already filled in.</summary>
+    [SupplyParameterFromQuery(Name = "email")] public string? EmailFromQuery { get; set; }
+
+    private bool _emailPrefilled;
+
+    private string ForgotHref =>
+        AuthFlowText.LooksLikeEmail(_login.Email)
+            ? $"/forgot-password?email={Uri.EscapeDataString(_login.Email.Trim())}"
+            : "/forgot-password";
+
+    protected override void OnInitialized()
+    {
+        if (AuthFlowText.LooksLikeEmail(EmailFromQuery))
+        {
+            _login.Email = EmailFromQuery!.Trim();
+            _emailPrefilled = true;
+        }
+    }
 
     private bool _busy;
     private bool _passwordVisible;

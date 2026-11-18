@@ -1,0 +1,30 @@
+@* Logo, page heading and subtitle shared by the sign-in, forgot-password and reset-password cards.
+   The heading takes focus (FocusTitleAsync) when a card switches state, so screen readers announce the change. *@
+<div class="login-brand">
+    <img src="images/login-logo.png" alt="HelmutCode" class="login-logo" width="88" height="88" />
+    <h1 class="auth-title" tabindex="-1" @ref="_title">@Title</h1>
+    @if (ChildContent is not null)
+    {
+        <p class="login-subtitle">@ChildContent</p>
+    }
+</div>
+
+@code {
+    private ElementReference _title;
+
+    [Parameter, EditorRequired] public string Title { get; set; } = "";
+
+    [Parameter] public RenderFragment? ChildContent { get; set; }
+
+    public async Task FocusTitleAsync()
+    {
+        try
+        {
+            await _title.FocusAsync(preventScroll: false);
+        }
+        catch (Exception ex) when (ex is JSException or InvalidOperationException or TaskCanceledException)
+        {
+            // Focus is a nicety: the element may be gone if the page changed again, or JS may be unavailable.
+        }
+    }
+}

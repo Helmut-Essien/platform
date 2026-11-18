@@ -19,9 +19,18 @@ Production default is **60 minutes** (`Jwt:ExpiryMinutes`). Development may use 
 Admins can recover access via:
 
 - `POST /api/auth/forgot-password` — queues a reset link through the **email outbox** when the account exists (response is always generic to prevent account enumeration). The reset URL is stored only in the AES-GCM **EncryptedPayload** (`{{RESET_LINK}}` placeholder in HtmlBody), wiped after successful send or dead-letter.
-- `POST /api/auth/reset-password` — applies a new password using the token from the email link.
+- `POST /api/auth/reset-password` — applies a new password using the token from the email link. Links work once (the security stamp changes) and expire after 24 hours (Identity default).
 
-Login, forgot-password, and reset-password endpoints share a **rate limit** (`RateLimiting:AuthLoginPermitLimit` per IP per window).
+Details that keep the flow safe and usable:
+
+- **One email per account per minute.** A repeat request for the same account within 60 s (`AdminAuthService.ResendCooldown`) is answered the same generic way but queues nothing, so the endpoint cannot be used to flood an inbox. The page shows a matching 60 s "Resend" countdown.
+- **Account address, not the typed one.** The email and the link use the address stored on the account (lookup is trimmed and case-insensitive).
+- **No account probing on reset.** An unknown email, a malformed token and an expired or used token all return the same 400 with `code: "reset_link_invalid"`. A password that breaks the policy returns `code: "password_rejected"` with Identity's reasons; that can only happen with a valid link, and it does not use the link up.
+- **Lockout.** A successful reset ends a lockout caused by failed sign-ins (and zeroes the failed count), otherwise the new password would be refused for up to 15 minutes. A longer lockout set on purpose is left alone.
+- **Rate limits.** Forgot-password and reset-password have their own per-IP bucket (`RateLimiting:AuthPasswordResetPermitLimit` per `AuthPasswordResetWindowMinutes`, default 10 per 15 minutes), separate from sign-in (`AuthLoginPermitLimit`), so someone locked out by failed sign-ins can still recover.
+- **Limits.** New passwords are 8 to 128 characters; tokens over 2,048 characters are refused before any work is done.
+- The reset page sets `referrer: no-referrer` and `noindex`, because its address holds the token.
+- Sessions already signed in elsewhere keep working until their JWT expires (`Jwt:ExpiryMinutes`); JWTs are not tied to the security stamp.
 
 ### Brute-force mitigation
 
