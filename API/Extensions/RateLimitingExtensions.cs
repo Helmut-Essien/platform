@@ -10,6 +10,7 @@ public static class RateLimitingExtensions
 {
     public const string LicenseValidatePolicy = "license-validate";
     public const string AuthLoginPolicy = "auth-login";
+    public const string AuthPasswordResetPolicy = "auth-password-reset";
     public const string PaymentWebhookPolicy = "payment-webhook";
     public const string PublicPayPolicy = "public-pay";
 
@@ -68,6 +69,21 @@ public static class RateLimitingExtensions
                     {
                         PermitLimit = settings.AuthLoginPermitLimit,
                         Window = TimeSpan.FromMinutes(settings.AuthLoginWindowMinutes),
+                        QueueLimit = 0
+                    });
+            });
+
+            // Separate bucket from sign-in: someone locked out by failed sign-ins must still be able to
+            // request a link, resend it and set the new password from the same address.
+            options.AddPolicy<string>(AuthPasswordResetPolicy, httpContext =>
+            {
+                var settings = httpContext.RequestServices.GetRequiredService<IOptions<RateLimitingSettings>>().Value;
+                return RateLimitPartition.GetFixedWindowLimiter(
+                    httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                    _ => new FixedWindowRateLimiterOptions
+                    {
+                        PermitLimit = settings.AuthPasswordResetPermitLimit,
+                        Window = TimeSpan.FromMinutes(settings.AuthPasswordResetWindowMinutes),
                         QueueLimit = 0
                     });
             });

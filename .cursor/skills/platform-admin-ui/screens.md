@@ -410,13 +410,13 @@ Table footer: “Showing 1–N of N results” mono caption on `--surface-contai
 |-------|-----------|-------|
 | Warning | `MudAlert` Severity.Warning | Keys cannot be recovered after generation |
 | Name | `MudTextField` | Required, max 200 |
-| Code | `MudTextField` | Required, max 50, auto-uppercase |
+| Code | `MudTextField` | Required, max 50, auto-uppercase; letters, digits, `-` and `_` only |
 | Description | `MudTextField` multiline | Optional, max 2000 |
 | Available for sale | `MudSwitch` | Default true |
 
 ### Edit service dialog
 
-`ServiceProductEditDialog` — code readonly display; Name, Description, Available for sale.
+`ServiceProductEditDialog` — Code (editable, unique, auto-uppercase, letters/digits/`-`/`_` only), Name, Description, Default max devices, Available for sale. Renaming shows a warning and requires confirmation. Existing license and integration keys keep working; clients must send the new code as `serviceCode`.
 
 ### Empty state
 

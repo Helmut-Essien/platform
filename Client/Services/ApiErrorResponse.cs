@@ -11,5 +11,8 @@ public sealed class ApiErrorResponse
 
     public Dictionary<string, string[]>? Errors { get; set; }
 
+    /// <summary>Optional stable error code (for example <c>reset_link_invalid</c>).</summary>
+    public string? Code { get; set; }
+
     public string? DisplayMessage => Message ?? Detail;
 }

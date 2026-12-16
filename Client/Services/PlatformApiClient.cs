@@ -727,29 +727,41 @@ public class PlatformApiClient(HttpClient http, ApiFailureNotifier notifier)
                 : ApiResult<T>.Ok(data);
         }
 
-        var (message, fieldErrors) = await ParseErrorAsync(response, ct);
-        return ApiResult<T>.Fail(message ?? "Request failed.", fieldErrors);
+        var (message, fieldErrors, code) = await ParseErrorBodyAsync(response, ct);
+        return ApiResult<T>.Fail(message ?? "Request failed.", fieldErrors) with
+        {
+            StatusCode = response.StatusCode,
+            ErrorCode = code
+        };
     }
 
     public async Task<(string? Message, IReadOnlyDictionary<string, string[]>? FieldErrors)> ParseErrorAsync(
         HttpResponseMessage response,
         CancellationToken ct = default)
     {
+        var (message, fieldErrors, _) = await ParseErrorBodyAsync(response, ct);
+        return (message, fieldErrors);
+    }
+
+    private static async Task<(string? Message, IReadOnlyDictionary<string, string[]>? FieldErrors, string? Code)> ParseErrorBodyAsync(
+        HttpResponseMessage response,
+        CancellationToken ct)
+    {
         try
         {
             var err = await response.Content.ReadFromJsonAsync<ApiErrorResponse>(ct);
             if (err is null)
-                return (response.ReasonPhrase, null);
+                return (response.ReasonPhrase, null, null);
 
             IReadOnlyDictionary<string, string[]>? fieldErrors = err.Errors is { Count: > 0 }
                 ? err.Errors
                 : null;
 
-            return (err.DisplayMessage ?? response.ReasonPhrase, fieldErrors);
+            return (err.DisplayMessage ?? response.ReasonPhrase, fieldErrors, err.Code);
         }
         catch
         {
-            return (response.ReasonPhrase, null);
+            return (response.ReasonPhrase, null, null);
         }
     }
 

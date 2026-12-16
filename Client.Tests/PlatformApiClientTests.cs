@@ -209,6 +209,39 @@ public class PlatformApiClientTests
     }
 
     [Fact]
+    public async Task ResetPasswordAsync_Failure_CarriesStatusAndErrorCode()
+    {
+        var client = CreateClient(new CapturingHttpMessageHandler(_ => JsonResponse(
+            new { message = "This reset link is invalid.", code = AuthErrorCodes.ResetLinkInvalid, status = 400 },
+            HttpStatusCode.BadRequest)));
+
+        var result = await client.ResetPasswordAsync(new ResetPasswordRequest
+        {
+            Email = "admin@test.com",
+            Token = "t",
+            NewPassword = "NewPassword1"
+        });
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(HttpStatusCode.BadRequest, result.StatusCode);
+        Assert.Equal(AuthErrorCodes.ResetLinkInvalid, result.ErrorCode);
+        Assert.Equal("This reset link is invalid.", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task ForgotPasswordAsync_NonJsonFailure_StillCarriesStatus()
+    {
+        var client = CreateClient(new CapturingHttpMessageHandler(_ =>
+            new HttpResponseMessage(HttpStatusCode.TooManyRequests) { Content = new StringContent("<html>slow down</html>") }));
+
+        var result = await client.ForgotPasswordAsync(new ForgotPasswordRequest { Email = "admin@test.com" });
+
+        Assert.False(result.IsSuccess);
+        Assert.Equal(HttpStatusCode.TooManyRequests, result.StatusCode);
+        Assert.Null(result.ErrorCode);
+    }
+
+    [Fact]
     public async Task GetLicensesPagedAsync_EscapesCustomerIdInQueryString()
     {
         var handler = new CapturingHttpMessageHandler(_ =>

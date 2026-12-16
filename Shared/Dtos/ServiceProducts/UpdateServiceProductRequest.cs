@@ -8,6 +8,13 @@ public class UpdateServiceProductRequest
     [MaxLength(200, ErrorMessage = "Name must be 200 characters or less")]
     public required string Name { get; set; }
 
+    /// <summary>
+    /// New unique code (trimmed and upper-cased). Null or blank leaves the stored code unchanged, so older clients
+    /// that don't send it keep working.
+    /// </summary>
+    [MaxLength(50, ErrorMessage = "Code must be 50 characters or less")]
+    public string? Code { get; set; }
+
     [MaxLength(2000, ErrorMessage = "Description must be 2000 characters or less")]
     public string? Description { get; set; }
 

@@ -29,7 +29,7 @@ Authorization: Bearer {{token}}
 GET {{API_HostAddress}}/api/serviceproducts/{{serviceProductId}}
 Authorization: Bearer {{token}}
 
-### Service product: create. defaultMaxDevices = devices a new license gets when none is typed (0 = unlimited, omit = server default)
+### Service product: create. code = letters, digits, - and _ (trimmed + upper-cased). defaultMaxDevices = devices a new license gets when none is typed (0 = unlimited, omit = server default)
 POST {{API_HostAddress}}/api/serviceproducts
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -42,13 +42,25 @@ Content-Type: application/json
   "defaultMaxDevices": 1
 }
 
-### Service product: update, defaultMaxDevices omitted = UNCHANGED (an old client cannot wipe it)
+### Service product: update, defaultMaxDevices and code omitted = UNCHANGED (an old client cannot wipe them)
 PUT {{API_HostAddress}}/api/serviceproducts/{{serviceProductId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json
 
 {
   "name": "NeedleBase",
+  "description": "Tailoring shop management",
+  "isAvailableForSale": true
+}
+
+### Service product: update, change code (letters, digits, - and _; trimmed + upper-cased, unique; existing keys keep working, clients must send the new serviceCode)
+PUT {{API_HostAddress}}/api/serviceproducts/{{serviceProductId}}
+Authorization: Bearer {{token}}
+Content-Type: application/json
+
+{
+  "name": "NeedleBase",
+  "code": "NEEDLEBASE2",
   "description": "Tailoring shop management",
   "isAvailableForSale": true
 }

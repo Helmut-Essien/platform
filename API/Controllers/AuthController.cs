@@ -40,7 +40,7 @@ public class AuthController(
     }
 
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitingExtensions.AuthLoginPolicy)]
+    [EnableRateLimiting(RateLimitingExtensions.AuthPasswordResetPolicy)]
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordRequest request,
@@ -51,17 +51,26 @@ public class AuthController(
     }
 
     [AllowAnonymous]
-    [EnableRateLimiting(RateLimitingExtensions.AuthLoginPolicy)]
+    [EnableRateLimiting(RateLimitingExtensions.AuthPasswordResetPolicy)]
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword(
         [FromBody] ResetPasswordRequest request,
         CancellationToken cancellationToken)
     {
-        await adminAuth.ResetPasswordAsync(
+        try
+        {
+            await adminAuth.ResetPasswordAsync(
                 request.Email,
                 request.Token,
                 request.NewPassword,
                 cancellationToken);
+        }
+        catch (PasswordResetException ex)
+        {
+            // Same shape as the global handler's 400 body, plus a stable code the UI branches on.
+            return BadRequest(new { message = ex.Message, code = ex.Code, title = "Bad Request", detail = ex.Message, status = 400 });
+        }
+
         return Ok(new { message = "Password has been reset. You can sign in with your new password." });
     }
 

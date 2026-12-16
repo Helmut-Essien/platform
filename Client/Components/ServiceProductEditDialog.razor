@@ -7,7 +7,14 @@
         {
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
         }
-        <MudText Typo="Typo.caption" Class="mb-2">Code: <span class="license-key">@Product.Code</span></MudText>
+        <MudText Typo="Typo.caption" Class="mb-2">Changing the code updates future keys; existing license and integration keys keep working.</MudText>
+        @if (CodeChanged)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                Renaming the code affects integrations that send <code>serviceCode</code>. Existing license and
+                integration keys keep working, but update those integrations before saving.
+            </MudAlert>
+        }
         <MudForm @ref="_form" Model="_model" @bind-IsValid="_formValid">
             <MudTextField @bind-Value="_model.Name"
                           For="@(() => _model.Name)"
@@ -18,6 +25,24 @@
                           MaxLength="200"
                           Counter="200"
                           Class="mb-2" />
+            <MudTextField @bind-Value="_model.Code"
+                          For="@(() => _model.Code)"
+                          Label="Code"
+                          Required="true"
+                          RequiredError="Code is required"
+                          Variant="Variant.Outlined"
+                          HelperText="Uppercase identifier, e.g. HOSTEL (letters, digits, - and _). Clients must send the new value as serviceCode."
+                          MaxLength="50"
+                          Counter="50"
+                          Class="mb-2"
+                          @bind-Value:after="OnCodeEdited" />
+            @if (CodeChanged)
+            {
+                <MudCheckBox @bind-Value="_confirmCodeChange"
+                             Color="Color.Warning"
+                             Label="I understand clients using this code must be updated"
+                             Class="mb-2" />
+            }
             <MudTextField @bind-Value="_model.Description"
                           For="@(() => _model.Description)"
                           Label="Description"
@@ -38,7 +63,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel" Disabled="_busy">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_busy || !_formValid)">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_busy || !_formValid || (CodeChanged && !_confirmCodeChange))">
             @if (_busy)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" />
@@ -58,19 +83,38 @@
 
     private bool _busy;
     private string? _error;
+    private bool _confirmCodeChange;
     private MudForm? _form;
     private bool _formValid;
     private UpdateServiceProductRequest _model = new() { Name = "" };
+
+    private bool CodeChanged =>
+        !string.Equals(NormalizeCode(_model.Code), NormalizeCode(Product.Code), StringComparison.Ordinal);
+
+    private static string NormalizeCode(string? code) => (code ?? "").Trim().ToUpperInvariant();
 
     protected override void OnInitialized()
     {
         _model = new UpdateServiceProductRequest
         {
             Name = Product.Name,
+            Code = Product.Code,
             Description = Product.Description,
             IsAvailableForSale = Product.IsAvailableForSale,
             DefaultMaxDevices = Product.DefaultMaxDevices
         };
+    }
+
+    private void OnCodeChanged()
+    {
+        _model.Code = NormalizeCode(_model.Code);
+    }
+
+    private void OnCodeEdited()
+    {
+        OnCodeChanged();
+        // Each edit invalidates an earlier acknowledgement; Save is gated on the current value.
+        _confirmCodeChange = false;
     }
 
     private void Cancel()
@@ -84,6 +128,11 @@
         if (_busy)
             return;
 
+        OnCodeChanged();
+
+        if (CodeChanged && !_confirmCodeChange)
+            return;
+
         if (_form is null)
             return;
 
@@ -93,7 +142,20 @@
 
         // An emptied field means "back to the server default"; null alone would mean "leave it as it is".
         _model.ClearDefaultMaxDevices = _model.DefaultMaxDevices is null;
-        await SubmitAndCloseAsync(_model);
+
+        // Only send the code when it was actually changed: a dialog opened before another admin renamed the
+        // product must not rename it back by submitting the stale value.
+        var request = new UpdateServiceProductRequest
+        {
+            Name = _model.Name,
+            Code = CodeChanged ? _model.Code : null,
+            Description = _model.Description,
+            IsAvailableForSale = _model.IsAvailableForSale,
+            DefaultMaxDevices = _model.DefaultMaxDevices,
+            ClearDefaultMaxDevices = _model.ClearDefaultMaxDevices
+        };
+
+        await SubmitAndCloseAsync(request);
     }
 
     private async Task SubmitAndCloseAsync(UpdateServiceProductRequest value)
