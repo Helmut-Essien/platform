@@ -35,7 +35,7 @@
                           MaxLength="50"
                           Counter="50"
                           Class="mb-2"
-                          @bind-Value:after="OnCodeChanged" />
+                          @bind-Value:after="OnCodeEdited" />
             @if (CodeChanged)
             {
                 <MudCheckBox @bind-Value="_confirmCodeChange"
@@ -89,7 +89,9 @@
     private UpdateServiceProductRequest _model = new() { Name = "" };
 
     private bool CodeChanged =>
-        !string.Equals((_model.Code ?? "").Trim().ToUpperInvariant(), Product.Code, StringComparison.Ordinal);
+        !string.Equals(NormalizeCode(_model.Code), NormalizeCode(Product.Code), StringComparison.Ordinal);
+
+    private static string NormalizeCode(string? code) => (code ?? "").Trim().ToUpperInvariant();
 
     protected override void OnInitialized()
     {
@@ -105,8 +107,14 @@
 
     private void OnCodeChanged()
     {
-        if (!string.IsNullOrEmpty(_model.Code))
-            _model.Code = _model.Code.Trim().ToUpperInvariant();
+        _model.Code = NormalizeCode(_model.Code);
+    }
+
+    private void OnCodeEdited()
+    {
+        OnCodeChanged();
+        // Each edit invalidates an earlier acknowledgement; Save is gated on the current value.
+        _confirmCodeChange = false;
     }
 
     private void Cancel()

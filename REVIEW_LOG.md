@@ -108,3 +108,69 @@
 - Temporary container `ralph-pg-review` stopped and auto-removed; `docker ps` shows only the pre-existing
   `sql_dev_2019`. No temporary files or sentinel files created.
 
+---
+
+## 2026-12-16 — Second RALPH run: unpushed commits
+
+### Snapshot
+
+- Repo: `/home/helmut/Documents/My Projects/platform`
+- Branch: `feat/product-plans`, upstream `origin/feat/product-plans`
+- Slice: 2 unpushed commits `8321b40..1a9021c` (`git log @{u}..HEAD`), cumulative diff vs
+  `origin/feat/product-plans`: 12 files, 459 insertions / 15 deletions.
+- Working tree at start: clean.
+- Runtime: .NET SDK 10.0.404 building `net9.0`; temporary PostgreSQL available via Docker.
+- Commit authorization: granted by the RALPH prompt.
+
+### Gate state
+
+| Gate | State | Command / evidence |
+|------|-------|--------------------|
+| Build | PASS | `dotnet build Platform.slnx --nologo` → `0 Warning(s) 0 Error(s)` |
+| Lint | PASS | No dedicated linter; Roslyn analyzers clean; `git diff --check` → `DIFF_CHECK_OK`; Postman JSON valid |
+| Test | PASS | Default: API 730/730, Client 162/162 |
+| Test (Postgres) | PASS | Temp `postgres:16-alpine` on `:55433`, `PLATFORM_TEST_DB` set: API 730/730, Client 162/162 |
+| Performance | N/A | Classification C: admin-only update path, no harness |
+
+### Pass ledger
+
+| Pass | State | Tools | Findings | Dismissals |
+|------|-------|-------|----------|------------|
+| 1 — Bugs & control flow | PASS | `git diff`, `read` | `CodeChanged` compared a normalized model against the raw stored code, so a legacy lowercase/spaced code would silently block Save after normalization (P2/High) → fixed | Server-side uniqueness/cache paths unchanged and correct |
+| 2 — Edge cases & boundaries | PASS | .NET 10 file-based snippet, targeted tests | None | Unicode uppercase does not expand/escape the regex (`ß`, `ﬃ`, `ǰ`, 50-char repeats stay non-matching and length-stable); trailing newline is removed by `Trim()` |
+| 3 — Security | PASS | diff scan, controller read | None | Only false positive: the word `secret` appears in this log's own grep-command line; no credential in the slice |
+| 4 — Senior developer | PASS | `git diff --name-only`, build/test, docs | None | No migration (column/index already exist); optional `Code` preserves API compatibility; legacy unchanged codes remain editable |
+| 5 — UI / UX | PASS | dialog read | Stale acknowledgement: after checking the rename box, further edits kept it checked (P3) → fixed in the same change | Charset is server-validated only; the dialog shows the 400 message instead of pre-validating (P3, matches existing duplicate-code UX) |
+
+### Findings
+
+**Fixed**
+
+- P2/High — `Client/Components/ServiceProductEditDialog.razor:91` compared `NormalizeCode(_model.Code)` with a
+  raw `Product.Code`. A stored lowercase/spaced legacy code became `CodeChanged` only when `SaveAsync` normalized
+  the model, so the confirmation guard returned silently and Save did nothing. Both sides are now normalized via
+  `NormalizeCode`, and `OnCodeEdited` resets the acknowledgement on every edit.
+- P3 — the rename acknowledgement could survive a later code edit; `OnCodeEdited` now clears `_confirmCodeChange`.
+
+**Dismissed**
+
+- Unicode case-mapping could change length or bypass `^[A-Z0-9][A-Z0-9_-]*$` — tested on .NET 10: `ß`, `ﬃ`, `ǰ`
+  and 50-character repeats remain 1/1 and non-matching. No bypass.
+- `$` matches a trailing newline, but `Trim()` removes it before matching; internal newlines do not match.
+- No client-side charset validator — server returns a 400 whose message is shown in the existing dialog error alert;
+  consistent with duplicate-code handling.
+
+**Out of scope / open**
+
+- Multi-instance integration-key cache invalidation remains an in-process, 60 s-bounded limitation (pre-existing;
+  affects key revocation too).
+- No automated bUnit coverage for the dialog confirmation gate; the logic is small and build-verified.
+
+### Teardown
+
+- Temporary container `ralph-pg-review-2` stopped and auto-removed; only the pre-existing `sql_dev_2019` remains.
+- No temporary files were created. Working tree contains only the dialog fix and this log before commit.
+
+### Result
+
+- Commit created for this run (fix + log); mandatory gates green, no open P0/P1 findings.
