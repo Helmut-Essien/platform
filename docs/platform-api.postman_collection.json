@@ -99,12 +99,25 @@
         {
           "name": "Update (keeps defaultMaxDevices)",
           "request": {
-            "description": "defaultMaxDevices omitted / null = UNCHANGED, so a client that does not know the field cannot wipe it.",
+            "description": "defaultMaxDevices omitted / null = UNCHANGED, so a client that does not know the field cannot wipe it. code omitted / blank = UNCHANGED too.",
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
               "mode": "raw",
               "raw": "{\n  \"name\": \"NeedleBase\",\n  \"description\": \"Tailoring shop management\",\n  \"isAvailableForSale\": true\n}"
+            },
+            "url": "{{baseUrl}}/api/serviceproducts/{{serviceProductId}}"
+          }
+        },
+        {
+          "name": "Update (change code)",
+          "request": {
+            "description": "New unique code, trimmed + upper-cased; rejected if another product already uses it. Existing license and integration keys keep working, but clients must send the new code as serviceCode.",
+            "method": "PUT",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"NeedleBase\",\n  \"code\": \"NEEDLEBASE2\",\n  \"description\": \"Tailoring shop management\",\n  \"isAvailableForSale\": true\n}"
             },
             "url": "{{baseUrl}}/api/serviceproducts/{{serviceProductId}}"
           }

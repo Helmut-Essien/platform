@@ -7,7 +7,7 @@
         {
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
         }
-        <MudText Typo="Typo.caption" Class="mb-2">Code: <span class="license-key">@Product.Code</span></MudText>
+        <MudText Typo="Typo.caption" Class="mb-2">Changing the code updates future keys; existing license and integration keys keep working.</MudText>
         <MudForm @ref="_form" Model="_model" @bind-IsValid="_formValid">
             <MudTextField @bind-Value="_model.Name"
                           For="@(() => _model.Name)"
@@ -18,6 +18,17 @@
                           MaxLength="200"
                           Counter="200"
                           Class="mb-2" />
+            <MudTextField @bind-Value="_model.Code"
+                          For="@(() => _model.Code)"
+                          Label="Code"
+                          Required="true"
+                          RequiredError="Code is required"
+                          Variant="Variant.Outlined"
+                          HelperText="Uppercase identifier, e.g. HOSTEL. Clients must send the new value as serviceCode."
+                          MaxLength="50"
+                          Counter="50"
+                          Class="mb-2"
+                          @bind-Value:after="OnCodeChanged" />
             <MudTextField @bind-Value="_model.Description"
                           For="@(() => _model.Description)"
                           Label="Description"
@@ -67,10 +78,17 @@
         _model = new UpdateServiceProductRequest
         {
             Name = Product.Name,
+            Code = Product.Code,
             Description = Product.Description,
             IsAvailableForSale = Product.IsAvailableForSale,
             DefaultMaxDevices = Product.DefaultMaxDevices
         };
+    }
+
+    private void OnCodeChanged()
+    {
+        if (!string.IsNullOrEmpty(_model.Code))
+            _model.Code = _model.Code.Trim().ToUpperInvariant();
     }
 
     private void Cancel()
@@ -83,6 +101,8 @@
     {
         if (_busy)
             return;
+
+        OnCodeChanged();
 
         if (_form is null)
             return;

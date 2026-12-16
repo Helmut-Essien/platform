@@ -58,7 +58,7 @@ public sealed class IntegrationKeyCache(IOptions<LicensingSettings> settings, Ti
         _slots[key] = new Slot(entry, _clock.GetUtcNow().UtcDateTime + ttl, generation);
     }
 
-    /// <summary>Call after any integration key is created, rotated or revoked.</summary>
+    /// <summary>Call after any integration key is created, rotated or revoked, or a product code changes.</summary>
     public void InvalidateAll()
     {
         Interlocked.Increment(ref _generation);

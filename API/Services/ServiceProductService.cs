@@ -2,12 +2,16 @@ using Microsoft.EntityFrameworkCore;
 using Platform.Api.Data;
 using Platform.Api.Entities;
 using Platform.Api.Helpers;
+using Platform.Api.Services.Licensing;
 using Platform.Shared.Dtos.ServiceProducts;
 using Platform.Shared.Enums;
 
 namespace Platform.Api.Services;
 
-public class ServiceProductService(AppDbContext db, IAuditLogService auditLog) : IServiceProductService
+public class ServiceProductService(
+    AppDbContext db,
+    IAuditLogService auditLog,
+    IntegrationKeyCache? integrationKeyCache = null) : IServiceProductService
 {
     public async Task<IReadOnlyList<ServiceProductDto>> ListAsync(CancellationToken cancellationToken = default)
     {
@@ -98,6 +102,18 @@ public class ServiceProductService(AppDbContext db, IAuditLogService auditLog) :
         var product = await db.ServiceProducts.FindAsync([id], cancellationToken)
             ?? throw new NotFoundException("Service product not found.");
 
+        var previousCode = product.Code;
+        // Null/blank = unchanged (an older client that omits the field must not wipe it).
+        if (!string.IsNullOrWhiteSpace(request.Code))
+            product.Code = request.Code.Trim().ToUpperInvariant();
+
+        var codeChanged = !string.Equals(product.Code, previousCode, StringComparison.Ordinal);
+        if (codeChanged
+            && await db.ServiceProducts.AnyAsync(p => p.Id != id && p.Code == product.Code, cancellationToken))
+        {
+            throw new InvalidOperationException($"Service product code '{product.Code}' already exists.");
+        }
+
         product.Name = request.Name.Trim();
         product.Description = request.Description?.Trim();
         product.IsAvailableForSale = request.IsAvailableForSale;
@@ -107,10 +123,25 @@ public class ServiceProductService(AppDbContext db, IAuditLogService auditLog) :
         else if (request.ClearDefaultMaxDevices)
             product.DefaultMaxDevices = null;
 
-        await db.SaveChangesAsync(cancellationToken);
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateException ex) when (PostgresUniqueViolation.IsUniqueViolation(ex))
+        {
+            // Two admins renaming to the same code at once: the unique index wins, report it like the pre-check does.
+            throw new InvalidOperationException($"Service product code '{product.Code}' already exists.", ex);
+        }
+
+        if (codeChanged)
+        {
+            // Cached integration-key entries carry the product code; drop them so validation sees the new one immediately.
+            integrationKeyCache?.InvalidateAll();
+        }
 
         await auditLog.WriteAsync(AuditAction.ServiceProductUpdated, performedBy, null, null, null,
-            AuditJson.Serialize(new { serviceProductId = id, code = product.Code }), ipAddress, cancellationToken);
+            AuditJson.Serialize(new { serviceProductId = id, code = product.Code, previousCode = codeChanged ? previousCode : null }),
+            ipAddress, cancellationToken);
 
         var licenseCount = await db.Licenses.IgnoreQueryFilters().CountAsync(l => l.ServiceProductId == id, cancellationToken);
         var hasKey = await db.IntegrationKeys.AnyAsync(k => k.ServiceProductId == id && k.IsActive, cancellationToken);

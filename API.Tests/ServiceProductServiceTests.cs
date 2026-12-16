@@ -1,7 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Options;
+using Platform.Api.Configuration;
 using Platform.Api.Data;
 using Platform.Api.Entities;
 using Platform.Api.Services;
+using Platform.Api.Services.Licensing;
 using Platform.Shared.Dtos.Audit;
 using Platform.Shared.Dtos.ServiceProducts;
 using Platform.Shared.Enums;
@@ -148,6 +151,93 @@ public class ServiceProductServiceTests
         Assert.False(await db.IntegrationKeys.AnyAsync(k => k.Id == key.Id));
         Assert.Contains(auditLog.Entries, e =>
             e.Action == AuditAction.ServiceProductDeleted);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ChangesCode_WhenUnique()
+    {
+        await using var db = CreateDbContext();
+        var product = await SeedServiceProductAsync(db);
+        var auditLog = new FakeAuditLogService();
+        var service = new ServiceProductService(db, auditLog);
+
+        var updated = await service.UpdateAsync(product.Id, new UpdateServiceProductRequest
+        {
+            Name = product.Name,
+            Code = " new01 ",
+            IsAvailableForSale = product.IsAvailableForSale
+        }, performedBy: "admin@example.com");
+
+        Assert.Equal("NEW01", updated.Code);
+        Assert.Equal("NEW01", (await db.ServiceProducts.FindAsync(product.Id))!.Code);
+        Assert.Contains(auditLog.Entries, e =>
+            e.Action == AuditAction.ServiceProductUpdated &&
+            e.DetailsJson!.Contains("\"code\":\"NEW01\"") &&
+            e.DetailsJson.Contains("\"previousCode\":\"TEST01\""));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_ThrowsWhenCodeBelongsToAnotherProduct()
+    {
+        await using var db = CreateDbContext();
+        var product = await SeedServiceProductAsync(db);
+        db.ServiceProducts.Add(new ServiceProduct { Name = "Other Product", Code = "OTHER" });
+        await db.SaveChangesAsync();
+
+        var service = new ServiceProductService(db, new FakeAuditLogService());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateAsync(product.Id, new UpdateServiceProductRequest
+            {
+                Name = product.Name,
+                Code = "other"
+            }, performedBy: "admin@example.com"));
+
+        Assert.Equal("Service product code 'OTHER' already exists.", ex.Message);
+
+        db.ChangeTracker.Clear();
+        Assert.Equal("TEST01", (await db.ServiceProducts.AsNoTracking().SingleAsync(p => p.Id == product.Id)).Code);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_LeavesCodeUnchanged_WhenNotProvided()
+    {
+        await using var db = CreateDbContext();
+        var product = await SeedServiceProductAsync(db);
+        var service = new ServiceProductService(db, new FakeAuditLogService());
+
+        var updated = await service.UpdateAsync(product.Id, new UpdateServiceProductRequest
+        {
+            Name = "Renamed",
+            Code = "   "
+        }, performedBy: "admin@example.com");
+
+        Assert.Equal("TEST01", updated.Code);
+        Assert.Equal("Renamed", updated.Name);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_InvalidatesIntegrationKeyCache_WhenCodeChanges()
+    {
+        await using var db = CreateDbContext();
+        var product = await SeedServiceProductAsync(db);
+        var cache = new IntegrationKeyCache(Options.Create(new LicensingSettings { IntegrationKeyCacheSeconds = 60 }));
+        var service = new ServiceProductService(db, new FakeAuditLogService(), cache);
+
+        var cacheKey = IntegrationKeyCache.KeyOf("lookup-hash", null);
+        cache.Set(cacheKey,
+            new IntegrationKeyCache.Entry("key-id", product.Id, product.Code, lastUsedAt: null),
+            cache.Generation);
+        Assert.True(cache.TryGet(cacheKey, out var cached));
+        Assert.Equal("TEST01", cached.ServiceProductCode);
+
+        await service.UpdateAsync(product.Id, new UpdateServiceProductRequest
+        {
+            Name = product.Name,
+            Code = "NEW01"
+        }, performedBy: "admin@example.com");
+
+        Assert.False(cache.TryGet(cacheKey, out _));
     }
 
     private static AppDbContext CreateDbContext()

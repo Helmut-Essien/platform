@@ -416,7 +416,7 @@ Table footer: “Showing 1–N of N results” mono caption on `--surface-contai
 
 ### Edit service dialog
 
-`ServiceProductEditDialog` — code readonly display; Name, Description, Available for sale.
+`ServiceProductEditDialog` — Code (editable, unique, auto-uppercase), Name, Description, Default max devices, Available for sale. Existing license and integration keys keep working; clients must send the new code as `serviceCode`.
 
 ### Empty state
 
