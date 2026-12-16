@@ -142,7 +142,20 @@
 
         // An emptied field means "back to the server default"; null alone would mean "leave it as it is".
         _model.ClearDefaultMaxDevices = _model.DefaultMaxDevices is null;
-        await SubmitAndCloseAsync(_model);
+
+        // Only send the code when it was actually changed: a dialog opened before another admin renamed the
+        // product must not rename it back by submitting the stale value.
+        var request = new UpdateServiceProductRequest
+        {
+            Name = _model.Name,
+            Code = CodeChanged ? _model.Code : null,
+            Description = _model.Description,
+            IsAvailableForSale = _model.IsAvailableForSale,
+            DefaultMaxDevices = _model.DefaultMaxDevices,
+            ClearDefaultMaxDevices = _model.ClearDefaultMaxDevices
+        };
+
+        await SubmitAndCloseAsync(request);
     }
 
     private async Task SubmitAndCloseAsync(UpdateServiceProductRequest value)

@@ -174,3 +174,66 @@
 ### Result
 
 - Commit created for this run (fix + log); mandatory gates green, no open P0/P1 findings.
+
+---
+
+## 2026-12-16 — Third RALPH run: unpushed commits
+
+### Snapshot
+
+- Repo: `/home/helmut/Documents/My Projects/platform`
+- Branch: `feat/product-plans`, upstream `origin/feat/product-plans`
+- Slice: 3 unpushed commits (`8321b40`, `1a9021c`, `fd5ef25`), cumulative diff vs `origin/feat/product-plans`.
+- Working tree at start: clean.
+- Runtime: .NET SDK 10.0.404 (`net9.0`); temporary PostgreSQL available via Docker.
+- Commit authorization: granted by the RALPH prompt.
+
+### Gate state
+
+| Gate | State | Command / evidence |
+|------|-------|--------------------|
+| Build | PASS | `dotnet build Platform.slnx --nologo` → `0 Warning(s) 0 Error(s)` |
+| Lint | PASS | Roslyn analyzers clean; `git diff --check` clean; Postman JSON valid |
+| Test | PASS | Default: API 730/730, Client 162/162 |
+| Test (Postgres) | PASS | Temp `postgres:16-alpine` on `:55434`, `PLATFORM_TEST_DB` set: API 730/730, Client 162/162 |
+| Performance | N/A | Classification C: admin-only update path, no harness |
+
+### Pass ledger
+
+| Pass | State | Tools | Findings | Dismissals |
+|------|-------|-------|----------|------------|
+| 1 — Bugs & control flow | PASS | `git diff`, `read` | A stale edit dialog resubmitted its prefilled code, so saving an unrelated field could silently rename the product back after another admin renamed it (P2/High) → fixed | Server uniqueness/cache/format paths unchanged |
+| 2 — Edge cases & boundaries | PASS | tests, `read` | None | Legacy lowercase/spaced codes still compare equal via `NormalizeCode`; blank code remains unchanged; retry keeps the entered code because the request is built as a copy |
+| 3 — Security | PASS | diff scan, controller read | None | Format validation narrows key-string inputs; authorization unchanged (`AdminOnly`); audit JSON escapes the code |
+| 4 — Senior developer | PASS | `git diff --name-only`, build/test | None | No migration; missing `code` still means unchanged for older clients; tests and docs kept in sync |
+| 5 — UI / UX | PASS | dialog read | Retry after a failed save would have emptied the code if the model were mutated → avoided with a request copy | Charset is server-validated only (400 shown in the dialog); no bUnit dialog test (P3) |
+
+### Findings
+
+**Fixed**
+
+- P2/High — `Client/Components/ServiceProductEditDialog.razor:146-157`: build the submitted request as a copy and set
+  `Code` to `null` unless it actually changed. A stale dialog can no longer revert another admin's rename, and a failed
+  save keeps the field populated because `_model` is not mutated.
+
+**Dismissed**
+
+- Stale overwrites of `Name`, `Description` and `DefaultMaxDevices` remain possible between concurrent admins — these
+  are pre-existing lost-update behaviours outside this slice (no version token exists on `ServiceProduct`).
+- Blank/whitespace code still means "unchanged", preserving older-client compatibility; tested.
+- Client-side charset pre-validation is not added; the server's 400 is shown through the existing error alert.
+
+**Out of scope / open**
+
+- Multi-instance integration-key cache invalidation remains in-process and 60 s-bounded (pre-existing; also affects
+  key revocation/rotation).
+- No automated bUnit coverage for the dialog confirmation gate or the stale-dialog omission.
+
+### Teardown
+
+- Temporary container `ralph-pg-review-3` stopped and auto-removed; only the pre-existing `sql_dev_2019` remains.
+- No temporary files were created. Working tree contains only the dialog fix and this log before commit.
+
+### Result
+
+- Commit created for this run (fix + log); mandatory gates green, no open P0/P1 findings.
