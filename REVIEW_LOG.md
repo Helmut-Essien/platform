@@ -237,3 +237,62 @@
 ### Result
 
 - Commit created for this run (fix + log); mandatory gates green, no open P0/P1 findings.
+
+---
+
+## 2026-12-16 — Fourth RALPH run: unpushed commits
+
+### Snapshot
+
+- Repo: `/home/helmut/Documents/My Projects/platform`
+- Branch: `feat/product-plans`, upstream `origin/feat/product-plans`
+- Slice: 4 unpushed commits (`8321b40`, `1a9021c`, `fd5ef25`, `ce3c087`); cumulative diff vs upstream:
+  12 files, 602 insertions / 16 deletions.
+- Working tree at start: clean.
+- Runtime: .NET SDK 10.0.404 (`net9.0`); temporary PostgreSQL available via Docker.
+- Commit authorization: granted by the RALPH prompt.
+
+### Gate state
+
+| Gate | State | Command / evidence |
+|------|-------|--------------------|
+| Build | PASS | `dotnet build Platform.slnx -c Release --nologo` → `0 Warning(s) 0 Error(s)` |
+| Lint | PASS | Roslyn analyzers clean; `git diff --check @{u}..HEAD` → `DIFF_CHECK_OK`; Postman JSON valid (`jq empty`) |
+| Test | PASS | `dotnet test Platform.slnx -c Release --no-build --nologo`: API 730/730, Client 162/162 |
+| Test (Postgres) | PASS | Temp `postgres:16-alpine` on `:55435`, `PLATFORM_TEST_DB` set, Release: API 730/730, Client 162/162 |
+| Performance | N/A | Classification C: admin-only update path, no harness |
+
+### Pass ledger
+
+| Pass | State | Tools | Findings | Dismissals |
+|------|-------|-------|----------|------------|
+| 1 — Bugs & control flow | PASS | `git diff`, `read` | None new; stale-dialog omission and copy-on-submit re-verified in the final component | Request mapping repeats field names, but is explicit and small |
+| 2 — Edge cases & boundaries | PASS | tests, `read` | None | Legacy lowercase/spaced codes, blank code and retry-after-failure keep working; Release suite covers them |
+| 3 — Security | PASS | diff scan, controller read | None | Only this log's own grep-command line matched the secret scan; authorization unchanged (`AdminOnly`); format validation narrows key-string inputs |
+| 4 — Senior developer | PASS | `git diff --name-only`, Release build/test | None | No migration; missing/`null` code still means unchanged for older clients; docs and tests in sync |
+| 5 — UI / UX | PASS | dialog read | None | Charset remains server-validated only (400 shown in the dialog); no bUnit dialog test (P3) |
+
+### Findings
+
+**Fixed**
+
+- None new in this run. The P2/High stale-dialog fix from the third run was re-verified by reading the final component
+  and running the Release suite with and without PostgreSQL.
+
+**Dismissed**
+
+- Stale overwrites of `Name`, `Description` and `DefaultMaxDevices` remain possible between concurrent admins — pre-existing
+  lost-update behaviour outside this slice.
+- Multi-instance `IntegrationKeyCache` invalidation remains in-process and 60 s-bounded (pre-existing; also affects key
+  revocation/rotation).
+- No client-side charset pre-validation and no automated dialog test — P3 UI notes.
+- `Regex` without an explicit timeout is safe here: `[MaxLength(50)]` bounds the input and the pattern is linear.
+
+### Teardown
+
+- Temporary container `ralph-pg-review-4` stopped and auto-removed; only the pre-existing `sql_dev_2019` remains.
+- No temporary files were created; `/tmp/opencode` and `.cursor/ralph/` are empty/absent.
+
+### Result
+
+- Log-only commit for this run; no code changes were needed. Mandatory gates green, no open P0/P1 findings.
