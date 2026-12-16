@@ -240,6 +240,78 @@ public class ServiceProductServiceTests
         Assert.False(cache.TryGet(cacheKey, out _));
     }
 
+    [Theory]
+    [InlineData("HOSTEL2")]
+    [InlineData("HOSTEL_2")]
+    [InlineData("hostel-2")]
+    [InlineData(" hostel ")]
+    public async Task CreateAsync_AcceptsAllowedCodeCharacters(string code)
+    {
+        await using var db = CreateDbContext();
+        var service = new ServiceProductService(db, new FakeAuditLogService());
+
+        var created = await service.CreateAsync(
+            new CreateServiceProductRequest { Name = "Svc", Code = code }, performedBy: "admin@example.com");
+
+        Assert.Matches("^[A-Z0-9][A-Z0-9_-]*$", created.Code);
+    }
+
+    [Theory]
+    [InlineData("HOSTEL 2")]
+    [InlineData("HOSTEL.2")]
+    [InlineData("HOSTEL/2")]
+    [InlineData("")]
+    [InlineData("   ")]
+    public async Task CreateAsync_RejectsInvalidCodeCharacters(string code)
+    {
+        await using var db = CreateDbContext();
+        var service = new ServiceProductService(db, new FakeAuditLogService());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.CreateAsync(new CreateServiceProductRequest { Name = "Svc", Code = code }, performedBy: "admin@example.com"));
+
+        Assert.Equal("Code can only contain letters, digits, hyphens and underscores.", ex.Message);
+        Assert.False(await db.ServiceProducts.AnyAsync());
+    }
+
+    [Theory]
+    [InlineData("BAD CODE")]
+    [InlineData("BAD.CODE")]
+    public async Task UpdateAsync_RejectsInvalidCodeCharacters(string code)
+    {
+        await using var db = CreateDbContext();
+        var product = await SeedServiceProductAsync(db);
+        var service = new ServiceProductService(db, new FakeAuditLogService());
+
+        var ex = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            service.UpdateAsync(product.Id, new UpdateServiceProductRequest
+            {
+                Name = product.Name,
+                Code = code
+            }, performedBy: "admin@example.com"));
+
+        Assert.Equal("Code can only contain letters, digits, hyphens and underscores.", ex.Message);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AllowsUnchangedLegacyCode_WithDisallowedCharacters()
+    {
+        await using var db = CreateDbContext();
+        var product = new ServiceProduct { Name = "Legacy", Code = "LEGACY.CODE" };
+        db.ServiceProducts.Add(product);
+        await db.SaveChangesAsync();
+        var service = new ServiceProductService(db, new FakeAuditLogService());
+
+        var updated = await service.UpdateAsync(product.Id, new UpdateServiceProductRequest
+        {
+            Name = "Renamed",
+            Code = "LEGACY.CODE"
+        }, performedBy: "admin@example.com");
+
+        Assert.Equal("LEGACY.CODE", updated.Code);
+        Assert.Equal("Renamed", updated.Name);
+    }
+
     private static AppDbContext CreateDbContext()
     {
         var options = new DbContextOptionsBuilder<AppDbContext>()

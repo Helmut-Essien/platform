@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Microsoft.EntityFrameworkCore;
 using Platform.Api.Data;
 using Platform.Api.Entities;
@@ -13,6 +14,11 @@ public class ServiceProductService(
     IAuditLogService auditLog,
     IntegrationKeyCache? integrationKeyCache = null) : IServiceProductService
 {
+    private static readonly Regex CodePattern =
+        new(@"^[A-Z0-9][A-Z0-9_-]*$", RegexOptions.CultureInvariant);
+
+    private const string CodeFormatMessage = "Code can only contain letters, digits, hyphens and underscores.";
+
     public async Task<IReadOnlyList<ServiceProductDto>> ListAsync(CancellationToken cancellationToken = default)
     {
         var products = await db.ServiceProducts
@@ -62,6 +68,8 @@ public class ServiceProductService(
         CancellationToken cancellationToken = default)
     {
         var code = request.Code.Trim().ToUpperInvariant();
+        if (!CodePattern.IsMatch(code))
+            throw new InvalidOperationException(CodeFormatMessage);
 
         if (await db.ServiceProducts.AnyAsync(p => p.Code == code, cancellationToken))
             throw new InvalidOperationException($"Service product code '{code}' already exists.");
@@ -108,6 +116,9 @@ public class ServiceProductService(
             product.Code = request.Code.Trim().ToUpperInvariant();
 
         var codeChanged = !string.Equals(product.Code, previousCode, StringComparison.Ordinal);
+        if (codeChanged && !CodePattern.IsMatch(product.Code))
+            throw new InvalidOperationException(CodeFormatMessage);
+
         if (codeChanged
             && await db.ServiceProducts.AnyAsync(p => p.Id != id && p.Code == product.Code, cancellationToken))
         {

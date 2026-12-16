@@ -71,3 +71,40 @@
 ### Residual notes
 
 - Commit created for the slice; all mandatory gates green at commit time.
+
+---
+
+## 2026-12-16 — Follow-up on residual notes
+
+### Items addressed
+
+- **Rename confirmation** — `ServiceProductEditDialog` now shows a warning when the code actually changes and
+  requires an explicit checkbox before Save is enabled (`Client/Components/ServiceProductEditDialog.razor:11-17`,
+  `:39-45`, `:66`, `:86-90`).
+- **Code format** — codes are normalized (trim + uppercase) and must match `^[A-Z0-9][A-Z0-9_-]*$`; invalid values
+  return 400 `Code can only contain letters, digits, hyphens and underscores.`
+  (`API/Services/ServiceProductService.cs:17-22`, `:71`, `:119`). An unchanged legacy code with other characters is
+  still editable so old rows are not locked out.
+- **Postgres concurrency path** — added `ConcurrentCodeRenames_UniqueIndexAllowsOnlyOneWinner`
+  (`API.Tests/PostgresBehaviorTests.cs:266`), run against a temporary `postgres:16-alpine` container. The full suite
+  passed with `PLATFORM_TEST_DB` set (730 API + 162 client), and the container was removed afterwards.
+- **Multi-instance cache** — kept as a documented, pre-existing limitation: `IntegrationKeyCache` is in-process, so
+  another instance may serve the old code for up to `IntegrationKeyCacheSeconds` (60 s). Cross-instance invalidation
+  would need a Redis pub/sub or shared-generation mechanism; it is outside this slice and also affects key
+  revocation/rotation.
+
+### Gate state (follow-up)
+
+| Gate | State | Command / evidence |
+|------|-------|--------------------|
+| Build | PASS | `dotnet build Platform.slnx --nologo` → 0 warnings, 0 errors |
+| Lint | PASS | Roslyn analyzers in build; `git diff --check` clean; Postman JSON validated with `jq` |
+| Test | PASS | Default suite: 730 API + 162 client. With temporary Postgres: 730 API + 162 client |
+| Performance | N/A | Classification C (admin-only update path); no harness |
+| Postgres | PASS | Temp `postgres:16-alpine` on `:55432`, `PLATFORM_TEST_DB` set, new race test passed; container removed |
+
+### Teardown
+
+- Temporary container `ralph-pg-review` stopped and auto-removed; `docker ps` shows only the pre-existing
+  `sql_dev_2019`. No temporary files or sentinel files created.
+

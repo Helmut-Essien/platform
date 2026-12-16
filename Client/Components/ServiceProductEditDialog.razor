@@ -8,6 +8,13 @@
             <MudAlert Severity="Severity.Error" Dense="true" Class="mb-3">@_error</MudAlert>
         }
         <MudText Typo="Typo.caption" Class="mb-2">Changing the code updates future keys; existing license and integration keys keep working.</MudText>
+        @if (CodeChanged)
+        {
+            <MudAlert Severity="Severity.Warning" Dense="true" Class="mb-3">
+                Renaming the code affects integrations that send <code>serviceCode</code>. Existing license and
+                integration keys keep working, but update those integrations before saving.
+            </MudAlert>
+        }
         <MudForm @ref="_form" Model="_model" @bind-IsValid="_formValid">
             <MudTextField @bind-Value="_model.Name"
                           For="@(() => _model.Name)"
@@ -24,11 +31,18 @@
                           Required="true"
                           RequiredError="Code is required"
                           Variant="Variant.Outlined"
-                          HelperText="Uppercase identifier, e.g. HOSTEL. Clients must send the new value as serviceCode."
+                          HelperText="Uppercase identifier, e.g. HOSTEL (letters, digits, - and _). Clients must send the new value as serviceCode."
                           MaxLength="50"
                           Counter="50"
                           Class="mb-2"
                           @bind-Value:after="OnCodeChanged" />
+            @if (CodeChanged)
+            {
+                <MudCheckBox @bind-Value="_confirmCodeChange"
+                             Color="Color.Warning"
+                             Label="I understand clients using this code must be updated"
+                             Class="mb-2" />
+            }
             <MudTextField @bind-Value="_model.Description"
                           For="@(() => _model.Description)"
                           Label="Description"
@@ -49,7 +63,7 @@
     </DialogContent>
     <DialogActions>
         <MudButton Variant="Variant.Text" OnClick="Cancel" Disabled="_busy">Cancel</MudButton>
-        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_busy || !_formValid)">
+        <MudButton Variant="Variant.Filled" Color="Color.Primary" OnClick="SaveAsync" Disabled="@(_busy || !_formValid || (CodeChanged && !_confirmCodeChange))">
             @if (_busy)
             {
                 <MudProgressCircular Size="Size.Small" Indeterminate="true" Class="me-2" />
@@ -69,9 +83,13 @@
 
     private bool _busy;
     private string? _error;
+    private bool _confirmCodeChange;
     private MudForm? _form;
     private bool _formValid;
     private UpdateServiceProductRequest _model = new() { Name = "" };
+
+    private bool CodeChanged =>
+        !string.Equals((_model.Code ?? "").Trim().ToUpperInvariant(), Product.Code, StringComparison.Ordinal);
 
     protected override void OnInitialized()
     {
@@ -103,6 +121,9 @@
             return;
 
         OnCodeChanged();
+
+        if (CodeChanged && !_confirmCodeChange)
+            return;
 
         if (_form is null)
             return;

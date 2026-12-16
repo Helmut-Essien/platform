@@ -86,7 +86,7 @@
         {
           "name": "Create",
           "request": {
-            "description": "defaultMaxDevices: devices a new license of this product gets when none is typed (0 = unlimited). Omit/null = server default (Licensing:DefaultMaxDevices).",
+            "description": "code: letters, digits, - and _ (trimmed + upper-cased). defaultMaxDevices: devices a new license of this product gets when none is typed (0 = unlimited). Omit/null = server default (Licensing:DefaultMaxDevices).",
             "method": "POST",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {
@@ -112,7 +112,7 @@
         {
           "name": "Update (change code)",
           "request": {
-            "description": "New unique code, trimmed + upper-cased; rejected if another product already uses it. Existing license and integration keys keep working, but clients must send the new code as serviceCode.",
+            "description": "New unique code (letters, digits, - and _), trimmed + upper-cased; rejected if another product already uses it. Existing license and integration keys keep working, but clients must send the new code as serviceCode.",
             "method": "PUT",
             "header": [{ "key": "Content-Type", "value": "application/json" }],
             "body": {

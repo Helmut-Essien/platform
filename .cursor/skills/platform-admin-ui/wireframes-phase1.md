@@ -461,7 +461,7 @@ Reference mock: Service Catalog page (May 2026).
 | Table footer | mono caption | Result count |
 | Insights | 2-card grid | Decorative chart + glass health card |
 | Create | `ServiceProductCreateDialog` | Warning alert + form fields |
-| Edit | `ServiceProductEditDialog` | Code editable (unique) |
+| Edit | `ServiceProductEditDialog` | Code editable (unique, confirmation on rename) |
 
 ### Add/Edit service dialog
 
@@ -470,7 +470,7 @@ Follows [Form patterns](#form-patterns).
 | Field | Component | Notes |
 |-------|-----------|-------|
 | Name | `MudTextField` | Required, max 200 |
-| Code | `MudTextField` | Required, max 50, auto-uppercase on create and edit |
+| Code | `MudTextField` | Required, max 50, auto-uppercase; letters, digits, `-` and `_` only |
 | Description | `MudTextField` multiline | Optional, max 2000 |
 | Available for sale | `MudSwitch` | Default true |
 

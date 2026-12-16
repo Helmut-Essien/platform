@@ -29,7 +29,7 @@ Authorization: Bearer {{token}}
 GET {{API_HostAddress}}/api/serviceproducts/{{serviceProductId}}
 Authorization: Bearer {{token}}
 
-### Service product: create. defaultMaxDevices = devices a new license gets when none is typed (0 = unlimited, omit = server default)
+### Service product: create. code = letters, digits, - and _ (trimmed + upper-cased). defaultMaxDevices = devices a new license gets when none is typed (0 = unlimited, omit = server default)
 POST {{API_HostAddress}}/api/serviceproducts
 Authorization: Bearer {{token}}
 Content-Type: application/json
@@ -53,7 +53,7 @@ Content-Type: application/json
   "isAvailableForSale": true
 }
 
-### Service product: update, change code (trimmed + upper-cased, unique; existing keys keep working, clients must send the new serviceCode)
+### Service product: update, change code (letters, digits, - and _; trimmed + upper-cased, unique; existing keys keep working, clients must send the new serviceCode)
 PUT {{API_HostAddress}}/api/serviceproducts/{{serviceProductId}}
 Authorization: Bearer {{token}}
 Content-Type: application/json

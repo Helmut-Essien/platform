@@ -16,6 +16,7 @@ using Platform.Api.Services.Billing;
 using Platform.Api.Services.Email;
 using Platform.Shared.Dtos.Billing;
 using Platform.Shared.Dtos.Licenses;
+using Platform.Shared.Dtos.ServiceProducts;
 using Platform.Shared.Enums;
 using Xunit;
 
@@ -260,6 +261,54 @@ public class PostgresBehaviorTests
         Assert.Equal(450, await verify.Licenses.IgnoreQueryFilters().CountAsync(l => l.Status == LicenseStatus.Expired));
         Assert.Equal(1, await verify.Licenses.IgnoreQueryFilters().CountAsync(l => l.Status == LicenseStatus.Active));
         Assert.Equal(450, await verify.AuditLogs.CountAsync(a => a.Action == AuditAction.LicenseExpired));
+    }
+
+    [Fact]
+    public async Task ConcurrentCodeRenames_UniqueIndexAllowsOnlyOneWinner()
+    {
+        await using var pg = await TempDatabase.CreateAsync();
+        if (pg is null)
+            return;
+
+        string firstId, secondId;
+        await using (var seed = pg.NewContext())
+        {
+            var first = new ServiceProduct { Name = "First", Code = "CODEA" };
+            var second = new ServiceProduct { Name = "Second", Code = "CODEB" };
+            seed.AddRange(first, second);
+            await seed.SaveChangesAsync();
+            firstId = first.Id;
+            secondId = second.Id;
+        }
+
+        var outcomes = await Task.WhenAll(RenameAsync(firstId), RenameAsync(secondId));
+
+        Assert.Equal(1, outcomes.Count(o => o is null));
+        var error = Assert.Single(outcomes, o => o is not null);
+        Assert.Equal("Service product code 'SHARED' already exists.", error);
+
+        await using var verify = pg.NewContext();
+        Assert.Equal(1, await verify.ServiceProducts.CountAsync(p => p.Code == "SHARED"));
+        Assert.Equal(1, await verify.ServiceProducts.CountAsync(p => p.Code == "CODEA" || p.Code == "CODEB"));
+
+        async Task<string?> RenameAsync(string id)
+        {
+            await using var db = pg.NewContext();
+            var service = new ServiceProductService(db, new AuditLogService(db));
+            try
+            {
+                await service.UpdateAsync(id, new UpdateServiceProductRequest
+                {
+                    Name = "Renamed",
+                    Code = "SHARED"
+                }, performedBy: "admin@example.com");
+                return null;
+            }
+            catch (InvalidOperationException ex)
+            {
+                return ex.Message;
+            }
+        }
     }
 
     private sealed class TestEnv : IHostEnvironment
